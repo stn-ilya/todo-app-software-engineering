@@ -118,6 +118,17 @@ class MigrationTests(BaseCase):
         self.assertNotIn(3, rows)
         self.assertEqual(rows[2][5], "Medium")  # ویرایش بدون اولویت، اولویت را تغییر نمی‌دهد
 
+    def test_mg05_empty_old_database_migrates_successfully(self):
+        """MG-05 | مهاجرت دیتابیس قدیمی بدون رکورد"""
+        db = sqlite3.connect(self.path)
+        db.execute(OLD_SCHEMA)
+        db.commit()
+        db.close()
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("priority", self.columns())
+        self.assertEqual(self.rows(), [])
 
 class PriorityTests(BaseCase):
     """آزمون قابلیت جدید: اولویت وظایف."""
