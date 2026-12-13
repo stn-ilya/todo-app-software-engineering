@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مدیریت وظایف</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="container">
+  <h1>وظیفه یافت نشد</h1>
+
+  <div class="card empty not-found">
+    <p>وظیفه‌ای که دنبال آن هستید وجود ندارد یا قبلاً حذف شده است.</p>
+    <a class="btn" href="{{ url_for('index') }}">بازگشت به فهرست وظایف</a>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مدیریت وظایف</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="container">
+<h1>مدیریت وظایف</h1>
+
+  <div class="card">
+    <h2>افزودن وظیفه جدید</h2>
+    {% if errors %}
+      <div class="errors">
+        <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      </div>
+    {% endif %}
+    <form method="post" action="{{ url_for('index') }}">
+      <label for="title">عنوان *</label>
+      <input type="text" id="title" name="title" value="{{ title }}" maxlength="{{ max_title + 50 }}" placeholder="عنوان وظیفه را وارد کنید (حداکثر ۱۰۰ کاراکتر)" autofocus>
+
+      <label for="description">توضیحات (اختیاری)</label>
+      <textarea id="description" name="description" placeholder="توضیحات وظیفه را وارد کنید (اختیاری، حداکثر ۵۰۰ کاراکتر)">{{ description }}</textarea>
+
+      <button type="submit">ثبت</button>
+    </form>
+  </div>
+
+  <h2>فهرست وظایف</h2>
+  {% if tasks %}
+    {% for t in tasks %}
+      {% set is_done = t['status'] == 'done' %}
+      <div class="card task{{ ' done' if is_done }}">
+        <h3>{{ t['title'] }}</h3>
+        {% if t['description'] %}<p>{{ t['description'] }}</p>{% endif %}
+        <div class="meta">
+          <span>شناسه: {{ t['id'] }}</span>
+          <span class="badge{{ ' done' if is_done }}">{{ 'انجام‌شده' if is_done else 'انجام‌نشده' }}</span>
+          <span dir="ltr">{{ t['created_at'] }}</span>
+        </div>
+        <div class="actions">
+          <form method="post" action="{{ url_for('toggle', task_id=t['id']) }}">
+            <button type="submit" class="btn btn-success">{{ 'بازگردانی به انجام‌نشده' if is_done else 'علامت‌گذاری به‌عنوان انجام‌شده' }}</button>
+          </form>
+          <a class="btn" href="{{ url_for('edit', task_id=t['id']) }}">ویرایش</a>
+          <form method="post" action="{{ url_for('delete', task_id=t['id']) }}" onsubmit="return confirm('آیا از حذف این وظیفه مطمئن هستید؟');">
+            <button type="submit" class="btn btn-danger">حذف</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="card empty">وظیفه‌ای ثبت نشده است.</div>
+  {% endif %}
+</div>
+</body>
+</html>
