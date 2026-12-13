@@ -12,6 +12,15 @@ MAX_TITLE_LENGTH = 100
 MAX_DESCRIPTION_LENGTH = 500
 SQLITE_MAX_INT = 2 ** 63 - 1  # بزرگ‌ترین عدد صحیحی که SQLite می‌پذیرد
 
+# اولویت وظایف (درخواست تغییر CR-1)
+PRIORITIES = ("Low", "Medium", "High")
+DEFAULT_PRIORITY = "Medium"
+PRIORITY_LABELS = {
+    "Low": "کم (Low)",
+    "Medium": "متوسط (Medium)",
+    "High": "زیاد (High)",
+}
+
 app = Flask(__name__)
 
 
@@ -21,9 +30,24 @@ SCHEMA = """
         title       TEXT NOT NULL,
         description TEXT,
         status      TEXT NOT NULL DEFAULT 'todo',
-        created_at  TEXT NOT NULL
+        created_at  TEXT NOT NULL,
+        priority    TEXT NOT NULL DEFAULT 'Medium'
     )
 """
+
+
+def ensure_schema(db):
+    """جدول را در صورت نبودن می‌سازد و دیتابیس نسخه‌های قبلی را مهاجرت (Migration) می‌دهد.
+
+    نسخه ۱٫۰٫۰ ستون priority نداشت. اگر این ستون نباشد، اضافه می‌شود و همه وظایف
+    موجود به‌طور خودکار اولویت Medium می‌گیرند؛ داده‌های قبلی دست‌نخورده می‌مانند.
+    این تابع چندبار اجرا شود هم مشکلی ایجاد نمی‌کند (idempotent).
+    """
+    db.execute(SCHEMA)
+    columns = [row[1] for row in db.execute("PRAGMA table_info(tasks)")]
+    if "priority" not in columns:
+        db.execute("ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'Medium'")
+        db.commit()
 
 
 def get_db():
@@ -32,7 +56,7 @@ def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(app.config.get("DATABASE", DATABASE))
         g.db.row_factory = sqlite3.Row
-        g.db.execute(SCHEMA)
+        ensure_schema(g.db)
     return g.db
 
 
@@ -46,16 +70,17 @@ def close_db(exception=None):
 def init_db():
     """ساخت صریح جدول (برای آزمون‌ها و راه‌اندازی دستی)."""
     db = sqlite3.connect(app.config.get("DATABASE", DATABASE))
-    db.execute(SCHEMA)
+    ensure_schema(db)
     db.commit()
     db.close()
 
 
-def add_task(title, description):
+def add_task(title, description, priority=DEFAULT_PRIORITY):
     db = get_db()
     db.execute(
-        "INSERT INTO tasks (title, description, status, created_at) VALUES (?, ?, 'todo', ?)",
-        (title, description, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        "INSERT INTO tasks (title, description, status, created_at, priority)"
+        " VALUES (?, ?, 'todo', ?, ?)",
+        (title, description, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), priority),
     )
     db.commit()
 
@@ -74,11 +99,13 @@ def get_task(task_id):
     return task
 
 
-def update_task(task_id, title, description):
+def update_task(task_id, title, description, priority=None):
+    """عنوان و توضیحات را به‌روزرسانی می‌کند؛ اگر priority داده نشود، اولویت قبلی می‌ماند."""
     db = get_db()
     db.execute(
-        "UPDATE tasks SET title = ?, description = ? WHERE id = ?",
-        (title, description, task_id),
+        "UPDATE tasks SET title = ?, description = ?, priority = COALESCE(?, priority)"
+        " WHERE id = ?",
+        (title, description, priority, task_id),
     )
     db.commit()
 
@@ -112,8 +139,8 @@ def has_control_chars(text, allowed=""):
     return any(unicodedata.category(ch) == "Cc" and ch not in allowed for ch in text)
 
 
-def validate_task(title, description):
-    """عنوان و توضیحات را بررسی می‌کند و فهرست خطاها را برمی‌گرداند."""
+def validate_task(title, description, priority=DEFAULT_PRIORITY):
+    """عنوان، توضیحات و اولویت را بررسی می‌کند و فهرست خطاها را برمی‌گرداند."""
     errors = []
     if not title:
         errors.append("عنوان وظیفه نمی‌تواند خالی باشد.")
@@ -128,20 +155,24 @@ def validate_task(title, description):
         errors.append(f"توضیحات نباید بیشتر از {MAX_DESCRIPTION_LENGTH} کاراکتر باشد.")
     if has_control_chars(description, allowed="\n\r\t"):
         errors.append("توضیحات نباید شامل نویسه‌های کنترلی نامعتبر باشد.")
+    if priority not in PRIORITIES:
+        errors.append("اولویت انتخاب‌شده نامعتبر است (فقط Low، Medium یا High).")
     return errors
 
 
 @app.route("/", methods=["GET", "POST"])
 def index():
     errors = []
-    title, description = "", ""
+    title, description, priority = "", "", DEFAULT_PRIORITY
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
-        errors = validate_task(title, description)
+        # اگر فیلد اولویت ارسال نشود، مقدار پیش‌فرض Medium در نظر گرفته می‌شود
+        priority = request.form.get("priority", DEFAULT_PRIORITY).strip()
+        errors = validate_task(title, description, priority)
         if not errors:
-            add_task(title, description)
+            add_task(title, description, priority)
             return redirect(url_for("index"))
 
     return render_template(
@@ -150,6 +181,7 @@ def index():
         errors=errors,
         title=title,
         description=description,
+        priority=priority,
         max_title=MAX_TITLE_LENGTH,
         max_description=MAX_DESCRIPTION_LENGTH,
     )
@@ -160,13 +192,16 @@ def edit(task_id):
     task = get_task(task_id)
     errors = []
     title, description = task["title"], task["description"] or ""
+    priority = task["priority"]
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
-        errors = validate_task(title, description)
+        # اگر فیلد اولویت ارسال نشود، اولویت فعلی وظیفه حفظ می‌شود
+        priority = request.form.get("priority", task["priority"]).strip()
+        errors = validate_task(title, description, priority)
         if not errors:
-            update_task(task_id, title, description)
+            update_task(task_id, title, description, priority)
             return redirect(url_for("index"))
 
     return render_template(
@@ -175,6 +210,7 @@ def edit(task_id):
         errors=errors,
         title=title,
         description=description,
+        priority=priority,
         max_title=MAX_TITLE_LENGTH,
     )
 
@@ -189,6 +225,12 @@ def toggle(task_id):
 def delete(task_id):
     delete_task(task_id)
     return redirect(url_for("index"))
+
+
+@app.context_processor
+def inject_priorities():
+    """فهرست اولویت‌ها و برچسب‌های فارسی آن‌ها را در دسترس همه قالب‌ها می‌گذارد."""
+    return {"priorities": PRIORITIES, "priority_labels": PRIORITY_LABELS}
 
 
 @app.errorhandler(404)

@@ -134,11 +134,12 @@ class ViewTaskTests(BaseCase):
 
     def test_tc14_list_shows_fields_newest_first(self):
         """TC-14 | EP فهرست غیرخالی | ترتیب (جدیدترین بالا) و نمایش فیلدها"""
-        for t in ("اول", "دوم", "سوم"):
+        # عنوان‌ها یکتا انتخاب شده‌اند تا با متن‌های ثابت صفحه (مثل «اولویت») اشتباه گرفته نشوند
+        for t in ("T-ALPHA", "T-BETA", "T-GAMMA"):
             self.add(t, "توضیح " + t)
         page = self.html("/")
-        self.assertLess(page.index("سوم"), page.index("دوم"))
-        self.assertLess(page.index("دوم"), page.index("اول"))
+        self.assertLess(page.index("T-GAMMA"), page.index("T-BETA"))
+        self.assertLess(page.index("T-BETA"), page.index("T-ALPHA"))
         self.assertIn("انجام‌نشده", page)
         self.assertIn("شناسه: 3", page)
         self.assertRegex(page, r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")

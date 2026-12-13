@@ -23,6 +23,13 @@
       <label for="description">توضیحات (اختیاری)</label>
       <textarea id="description" name="description" placeholder="توضیحات وظیفه را وارد کنید (اختیاری، حداکثر ۵۰۰ کاراکتر)">{{ description }}</textarea>
     
+      <label for="priority">اولویت</label>
+      <select id="priority" name="priority">
+        {% for p in priorities %}
+          <option value="{{ p }}" {{ 'selected' if p == priority }}>{{ priority_labels[p] }}</option>
+        {% endfor %}
+      </select>
+
       <div class="form-actions">
         <button type="submit">ذخیره تغییرات</button>
         <a class="btn btn-secondary" href="{{ url_for('index') }}">انصراف</a>

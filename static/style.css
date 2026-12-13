@@ -893,3 +893,52 @@ button:active,
     .task.done::after { top: 12px; left: 12px; }
     .actions { gap: 8px; }
 }
+
+
+/* ================= فاز سوم: اولویت وظیفه (CR-1) ================= */
+select {
+    width: 100%;
+
+    padding: 13px 15px;
+
+    background: var(--surface-secondary);
+    color: var(--text);
+
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+
+    outline: none;
+    cursor: pointer;
+
+    font-family: inherit;
+    font-size: 14px;
+
+    transition:
+        border-color var(--transition),
+        box-shadow var(--transition);
+}
+
+select:hover {
+    border-color: var(--text-muted);
+}
+
+select:focus {
+    background: var(--surface);
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, .12);
+}
+
+.badge.priority-high {
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+.badge.priority-medium {
+    background: var(--warning-bg);
+    color: var(--warning);
+}
+
+.badge.priority-low {
+    background: var(--surface-hover);
+    color: var(--text-secondary);
+}

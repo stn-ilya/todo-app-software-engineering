@@ -24,6 +24,13 @@
       <label for="description">توضیحات (اختیاری)</label>
       <textarea id="description" name="description" placeholder="توضیحات وظیفه را وارد کنید (اختیاری، حداکثر ۵۰۰ کاراکتر)">{{ description }}</textarea>
 
+      <label for="priority">اولویت</label>
+      <select id="priority" name="priority">
+        {% for p in priorities %}
+          <option value="{{ p }}" {{ 'selected' if p == priority }}>{{ priority_labels[p] }}</option>
+        {% endfor %}
+      </select>
+
       <button type="submit">ثبت</button>
     </form>
   </div>
@@ -38,6 +45,7 @@
         <div class="meta">
           <span>شناسه: {{ t['id'] }}</span>
           <span class="badge{{ ' done' if is_done }}">{{ 'انجام‌شده' if is_done else 'انجام‌نشده' }}</span>
+          <span class="badge priority-{{ t['priority']|lower }}">اولویت: {{ priority_labels.get(t['priority'], t['priority']) }}</span>
           <span dir="ltr">{{ t['created_at'] }}</span>
         </div>
         <div class="actions">
